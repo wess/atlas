@@ -1,6 +1,17 @@
 {
   "version": "0.5.1",
   "exports": {
+    "./acp": {
+      "entry": "packages/acp/index.ts",
+      "package": "@wess/atlas-acp",
+      "import": "@wess/atlas-acp",
+      "packages": [
+        "@wess/atlas-acp",
+        "@wess/atlas-ai",
+        "@wess/atlas-server"
+      ],
+      "externals": {}
+    },
     "./admin": {
       "entry": "packages/admin/index.ts",
       "package": "@wess/atlas-admin",

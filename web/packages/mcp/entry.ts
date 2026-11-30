@@ -39,5 +39,6 @@ const loadProjectContext = async () => {
 
 const ctx = await loadProjectContext();
 const tools = collectTools(ctx);
-const server = createMcpServer(tools, ctx);
+const framing = Bun.argv.includes("--stdio") ? "newline" : "content-length";
+const server = createMcpServer(tools, ctx, { framing });
 await server.start();

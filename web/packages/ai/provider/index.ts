@@ -32,6 +32,7 @@ export type ChatOptions = {
   readonly tools?: ToolDef[];
   readonly jsonMode?: boolean;
   readonly stream?: boolean;
+  readonly signal?: AbortSignal;
 };
 
 export type ChatResponse = {
@@ -45,6 +46,7 @@ export type StreamChunk = {
   readonly type: "text" | "tool_call" | "done";
   readonly content?: string;
   readonly toolCall?: ToolCall;
+  readonly stopReason?: "max_tokens" | "refusal";
 };
 
 export type EmbedOptions = {

@@ -1,6 +1,26 @@
 const MAX_HEADER = 8192;
 const MAX_BODY = 1024 * 1024;
 
+export const createLineFramer = (): { push: (chunk: Uint8Array) => string[] } => {
+  let buffer: Buffer<ArrayBufferLike> = Buffer.alloc(0);
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  return {
+    push: (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      const messages: string[] = [];
+      let start = 0;
+      for (let end = buffer.indexOf(10); end !== -1; end = buffer.indexOf(10, start)) {
+        if (end - start > MAX_BODY) throw new Error("MCP body exceeds size limit");
+        messages.push(decoder.decode(buffer.subarray(start, end)));
+        start = end + 1;
+      }
+      buffer = buffer.subarray(start);
+      if (buffer.length > MAX_BODY) throw new Error("MCP body exceeds size limit");
+      return messages;
+    },
+  };
+};
+
 export const createFramer = (): { push: (chunk: Uint8Array) => string[] } => {
   let buffer: Buffer<ArrayBufferLike> = Buffer.alloc(0);
   return {

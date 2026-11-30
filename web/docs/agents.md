@@ -65,6 +65,7 @@ Keep exact coordinated Atlas versions and the application's lockfile.
 | Generated administration | `admin` | `db`, `ui` |
 | Chat, retrieval, or tool loops | `ai` | `request`, `server` |
 | Runtime introspection | `mcp` | the services being exposed |
+| Run an app-defined agent from an editor | `acp` | `ai` |
 | Commands and scaffolding | `cli` | the packages in the generated template |
 
 ## Generation Contract

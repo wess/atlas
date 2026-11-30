@@ -108,6 +108,23 @@ export const multiply: AgentTool = {
 
 The same goes for SQL, shell commands, file paths, and URLs: no `eval`, no string-built queries, and no write access without its own check.
 
+## ACP
+
+Use `runAgentTurn(agent, prompt, { history, signal, onEvent })` for streamed, multi-turn sessions. Pass the returned `messages` as the next turn's `history`. Keep the prior history if the turn is aborted. Tool handlers receive the same optional signal as the provider.
+
+Expose an app agent to an editor from a Bun entry point.
+
+```ts
+import { serveAcp } from "@wess/atlas/acp"
+
+await serveAcp({
+  agentInfo: { name: "project-agent", version: "1.0.0" },
+  createAgent: () => ({ ai, tools: [] }),
+})
+```
+
+ACP uses stdout for protocol messages. Send app logs to stderr and use `allowMcpServer` to opt into trusted stdio MCP servers.
+
 ## UI
 
 `ChatWindow`, `MessageBubble`, `PromptInput`, `AiSearch`, and `GenerateButton` come from `@wess/atlas/ui/ai`. `withAi(provider)` from this module puts the provider on `conn.assigns.ai`. The `ai` template wires all of this together.

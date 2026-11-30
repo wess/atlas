@@ -47,6 +47,32 @@
         "@types/react-dom": "^19.3.0",
       },
     },
+    "kitchensink": {
+      "name": "kitchensink",
+      "version": "0.0.1",
+      "dependencies": {
+        "@tanstack/react-table": "^9.3.1",
+        "lucide-react": "^1.67.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.4",
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
+      },
+    },
+    "packages/acp": {
+      "name": "@atlas/acp",
+      "version": "0.0.1",
+      "dependencies": {
+        "@atlas/ai": "workspace:*",
+      },
+      "peerDependencies": {
+        "typescript": ">=7.0.2",
+      },
+    },
     "packages/admin": {
       "name": "@atlas/admin",
       "version": "0.0.1",
@@ -253,6 +279,8 @@
     },
   },
   "packages": {
+    "@atlas/acp": ["@atlas/acp@workspace:packages/acp"],
+
     "@atlas/admin": ["@atlas/admin@workspace:packages/admin"],
 
     "@atlas/ai": ["@atlas/ai@workspace:packages/ai"],
@@ -428,6 +456,8 @@
     "is-extglob": ["is-extglob@2.1.1", "", {}, "sha512-SbKbANkN603Vi4jEZv49LeVJMn4yGwsbzZworEoyEiutsN3nJYdbO36zfhGJ6QEDpOZIFkDtnq5JRxmvl3jsoQ=="],
 
     "is-glob": ["is-glob@4.0.3", "", { "dependencies": { "is-extglob": "^2.1.1" } }, "sha512-xelSayHH36ZgE7ZWhli7pW34hNbNl8Ojv5KVmkJD4hBdD3th8Tfk9vYasLM+mXWOZhFkgZfxhLSnrwRr4elSSg=="],
+
+    "kitchensink": ["kitchensink@workspace:kitchensink"],
 
     "lucide-react": ["lucide-react@1.67.0", "", { "peerDependencies": { "@types/react": "*", "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" }, "optionalPeers": ["@types/react"] }, "sha512-z7kd21YNm/Gw3E7mTnq5dTuvV+yc+OEwA//oDENSG1SbZ/NVgKdjxALJFNdGoC0Ji7HaJR2Dha9ev7VUPxy9CQ=="],
 

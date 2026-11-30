@@ -7,6 +7,7 @@ import type {
   EmbedResponse,
   Message,
   StreamChunk,
+  ToolCall,
   ToolDef,
 } from "./index.ts";
 
@@ -24,21 +25,40 @@ type OllamaChatResponse = {
   prompt_eval_count?: number;
   eval_count?: number;
   model?: string;
+  done?: boolean;
+  done_reason?: string;
 };
 
 type OllamaEmbedResponse = {
   embedding: number[];
 };
 
-const formatMessages = (messages: Message[]) =>
-  messages.map((m) => {
+const formatMessages = (messages: Message[]) => {
+  const toolNames = new Map<string, string>();
+  return messages.map((m) => {
     const images = messageImages(m);
+    const toolName = m.role === "tool" && m.toolCallId ? toolNames.get(m.toolCallId) : undefined;
+    for (const call of m.toolCalls ?? []) toolNames.set(call.id, call.name);
     return {
       role: m.role,
       content: m.content,
       ...(images.length ? { images: images.map((image) => image.data) } : {}),
+      ...(toolName ? { tool_name: toolName } : {}),
+      ...(m.toolCalls?.length
+        ? {
+            tool_calls: m.toolCalls.map((call) => ({ function: { name: call.name, arguments: call.arguments } })),
+          }
+        : {}),
     };
   });
+};
+
+const parseToolCalls = (data: OllamaChatResponse): ToolCall[] | undefined =>
+  data.message?.tool_calls?.map(({ function: call }) => ({
+    id: crypto.randomUUID(),
+    name: call.name,
+    arguments: call.arguments,
+  }));
 
 const formatTools = (tools: ToolDef[]) =>
   tools.map((t) => ({
@@ -71,6 +91,7 @@ export const createOllama = (config: OllamaConfig): AiProvider => {
       method: "POST",
       headers,
       body: JSON.stringify(body),
+      signal: opts.signal,
     });
 
     if (!res.ok) {
@@ -82,11 +103,7 @@ export const createOllama = (config: OllamaConfig): AiProvider => {
 
     const data = (await res.json()) as OllamaChatResponse;
 
-    const toolCalls = data.message?.tool_calls?.map((tc: any) => ({
-      id: crypto.randomUUID(),
-      name: tc.function.name,
-      arguments: tc.function.arguments,
-    }));
+    const toolCalls = parseToolCalls(data);
 
     return {
       content: data.message?.content ?? "",
@@ -106,11 +123,13 @@ export const createOllama = (config: OllamaConfig): AiProvider => {
       stream: true,
     };
     if (opts.jsonMode) body.format = "json";
+    if (opts.tools?.length) body.tools = formatTools(opts.tools);
 
     const res = await fetch(`${baseUrl}/api/chat`, {
       method: "POST",
       headers,
       body: JSON.stringify(body),
+      signal: opts.signal,
     });
 
     if (!res.ok) {
@@ -124,27 +143,30 @@ export const createOllama = (config: OllamaConfig): AiProvider => {
     const decoder = new TextDecoder();
     let buffer = "";
 
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop()!;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        const lines = buffer.split("\n");
+        buffer = done ? "" : lines.pop()!;
 
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        const data = JSON.parse(line);
-        if (data.done) {
-          yield { type: "done" };
-          return;
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const data = JSON.parse(line) as OllamaChatResponse;
+          if (data.message?.content) yield { type: "text", content: data.message.content };
+          for (const toolCall of parseToolCalls(data) ?? []) yield { type: "tool_call", toolCall };
+          if (data.done) {
+            yield data.done_reason === "length" ? { type: "done", stopReason: "max_tokens" } : { type: "done" };
+            return;
+          }
         }
-        if (data.message?.content) {
-          yield { type: "text", content: data.message.content };
-        }
+        if (done) break;
       }
+      yield { type: "done" };
+    } finally {
+      await reader.cancel().catch(() => {});
+      reader.releaseLock();
     }
-
-    yield { type: "done" };
   };
 
   const embed = async (opts: EmbedOptions): Promise<EmbedResponse> => {

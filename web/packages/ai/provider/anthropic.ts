@@ -106,6 +106,7 @@ export const createAnthropic = (config: AnthropicConfig): AiProvider => {
       method: "POST",
       headers,
       body: JSON.stringify(body),
+      signal: opts.signal,
     });
 
     if (!res.ok) {
@@ -149,6 +150,7 @@ export const createAnthropic = (config: AnthropicConfig): AiProvider => {
       method: "POST",
       headers,
       body: JSON.stringify(body),
+      signal: opts.signal,
     });
 
     if (!res.ok) {
@@ -164,61 +166,70 @@ export const createAnthropic = (config: AnthropicConfig): AiProvider => {
     let currentToolId = "";
     let currentToolName = "";
     let currentToolArgs = "";
+    let stopReason: StreamChunk["stopReason"];
 
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop()!;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop()!;
 
-      for (const line of lines) {
-        if (!line.startsWith("data: ")) continue;
-        const data = line.slice(6);
-        if (data === "[DONE]") {
-          yield { type: "done" };
-          return;
-        }
-
-        const event = JSON.parse(data);
-
-        if (event.type === "content_block_start" && event.content_block?.type === "tool_use") {
-          currentToolId = event.content_block.id;
-          currentToolName = event.content_block.name;
-          currentToolArgs = "";
-        }
-
-        if (event.type === "content_block_delta") {
-          if (event.delta?.type === "text_delta") {
-            yield { type: "text", content: event.delta.text };
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const data = line.slice(6);
+          if (data === "[DONE]") {
+            yield stopReason ? { type: "done", stopReason } : { type: "done" };
+            return;
           }
-          if (event.delta?.type === "input_json_delta") {
-            currentToolArgs += event.delta.partial_json;
+
+          const event = JSON.parse(data);
+          if (event.type === "message_delta") {
+            if (event.delta?.stop_reason === "max_tokens") stopReason = "max_tokens";
+            if (event.delta?.stop_reason === "refusal") stopReason = "refusal";
           }
-        }
 
-        if (event.type === "content_block_stop" && currentToolId) {
-          yield {
-            type: "tool_call",
-            toolCall: {
-              id: currentToolId,
-              name: currentToolName,
-              ...parseToolArguments(currentToolArgs),
-            },
-          };
-          currentToolId = "";
-          currentToolName = "";
-          currentToolArgs = "";
-        }
+          if (event.type === "content_block_start" && event.content_block?.type === "tool_use") {
+            currentToolId = event.content_block.id;
+            currentToolName = event.content_block.name;
+            currentToolArgs = "";
+          }
 
-        if (event.type === "message_stop") {
-          yield { type: "done" };
-          return;
+          if (event.type === "content_block_delta") {
+            if (event.delta?.type === "text_delta") {
+              yield { type: "text", content: event.delta.text };
+            }
+            if (event.delta?.type === "input_json_delta") {
+              currentToolArgs += event.delta.partial_json;
+            }
+          }
+
+          if (event.type === "content_block_stop" && currentToolId) {
+            yield {
+              type: "tool_call",
+              toolCall: {
+                id: currentToolId,
+                name: currentToolName,
+                ...parseToolArguments(currentToolArgs),
+              },
+            };
+            currentToolId = "";
+            currentToolName = "";
+            currentToolArgs = "";
+          }
+
+          if (event.type === "message_stop") {
+            yield stopReason ? { type: "done", stopReason } : { type: "done" };
+            return;
+          }
         }
       }
+      yield stopReason ? { type: "done", stopReason } : { type: "done" };
+    } finally {
+      await reader.cancel().catch(() => {});
+      reader.releaseLock();
     }
-
-    yield { type: "done" };
   };
 
   const embed = async (_opts: EmbedOptions): Promise<EmbedResponse> => {

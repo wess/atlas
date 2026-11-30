@@ -1,0 +1,58 @@
+/* Only what Atlas UI doesn't cover: the shell's layout. Colors come from --atlas-* so they follow the mode. */
+
+.ks-center {
+  text-align: center;
+}
+
+.ks-signin {
+  padding: var(--atlas-space-md);
+}
+
+.ks-brand {
+  font-weight: 700;
+  color: var(--atlas-ink);
+  text-decoration: none;
+}
+
+.ks-main {
+  padding: var(--atlas-space-lg);
+  max-width: 72rem;
+}
+
+.ks-navgroup {
+  padding: var(--atlas-space-sm) var(--atlas-space-sm) 0;
+}
+
+.ks-navgroup h2 {
+  margin: var(--atlas-space-sm) var(--atlas-space-sm) var(--atlas-space-xs);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--atlas-dimmed);
+}
+
+.ks-menu {
+  display: none;
+}
+
+@media (max-width: 47.99em) {
+  .ks-main {
+    padding: var(--atlas-space-md);
+  }
+
+  .ks-menu {
+    display: inline-flex;
+  }
+
+  .ks-who,
+  .ks-header .atlas-colormodecontrol {
+    display: none;
+  }
+
+  .ks-shell:not([data-menu="open"]) .ks-nav {
+    display: none;
+  }
+
+  .ks-shell[data-menu="open"] .ks-nav .atlas-colormodecontrol {
+    display: flex;
+  }
+}

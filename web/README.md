@@ -85,6 +85,7 @@ fixture verifies that the minimal runtime excludes the CLI and frontend tooling.
 | `@wess/atlas/ui` | React components and blocks (forms, tables, auth UI) with Nord and Atlas color schemes | `react`, `react-dom`, `lucide-react`, `@tanstack/*` |
 | `@wess/atlas/admin` | Django-style auto-generated admin panel | `react`, `react-dom`, `lucide-react`, `@tanstack/*` |
 | `@wess/atlas/mcp` | MCP server for AI/LLM debugging and introspection | none |
+| `@wess/atlas/acp` | Editor sessions for app-defined agents over ACP | none |
 | `@wess/atlas/ai` | AI providers, chat, embeddings, RAG, agents, streaming | none |
 
 ## Quick Start

@@ -216,6 +216,15 @@ export const packages: readonly PackageDoc[] = [
     y: 74,
   },
   {
+    slug: "acp",
+    title: "@wess/atlas/acp",
+    description: "Editor sessions for app-defined agents, with streaming, cancellation, and MCP tools.",
+    source: "packages/acp/AGENTS.md",
+    group: "interface",
+    x: 33,
+    y: 66,
+  },
+  {
     slug: "ai",
     title: "@wess/atlas/ai",
     description: "Providers, chat, embeddings, RAG, agents, and streaming.",

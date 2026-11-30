@@ -1,8 +1,8 @@
 // provider
 
-export type { AgentOptions, AgentTool } from "./agents/index.ts";
+export type { AgentEvent, AgentOptions, AgentTool, AgentTurnOptions, AgentTurnResult } from "./agents/index.ts";
 // agents
-export { runAgent } from "./agents/index.ts";
+export { runAgent, runAgentTurn } from "./agents/index.ts";
 export type { Conversation } from "./chat/index.ts";
 // chat
 export {

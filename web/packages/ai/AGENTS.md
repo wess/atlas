@@ -37,6 +37,8 @@ Agents:
   - `approve(call) => boolean | Promise<boolean>` runs before each tool call; `false` refuses it and the model gets `Error: tool call <name> was not approved` as the result
   - A handler that throws, an unknown tool, or unparseable arguments (`ToolCall.error`) becomes an `Error: <message>` tool result; the loop keeps going and no stack is sent
 
+- `runAgentTurn(agent, prompt, { history?, signal?, onEvent? })` returns `{ response, messages, iterations, stopReason }`. Reuse `messages` as the next turn's history. The app sets `agent.system` separately. Supplying `onEvent` streams text, tool starts, and tool results. An aborted turn rejects, so callers can keep the previous history. Provider chat requests, tool handlers, and approval callbacks receive the optional abort signal.
+
 Server pipe:
 - `withAi(provider)` → `PipeFn` — adds `provider` to `conn.assigns.ai`
 
@@ -45,7 +47,7 @@ Server pipe:
 - `ProviderConfig`, `ImageAttachment`, `Message`, `ChatOptions`, `ChatResponse`, `StreamChunk`
 - `EmbedOptions`, `EmbedResponse`, `ToolDef`, `ToolCall`
 - `Conversation`, `VectorStore`, `VectorEntry`, `RagOptions`
-- `AgentTool`, `AgentOptions`
+- `AgentTool`, `AgentOptions`, `AgentEvent`, `AgentTurnOptions`, `AgentTurnResult`
 
 ## Provider setup
 

@@ -1,6 +1,6 @@
 import type { AtlasMcpContext } from "../context/index.ts";
 import type { Tool } from "../tools/index.ts";
-import { createFramer } from "./framing.ts";
+import { createFramer, createLineFramer } from "./framing.ts";
 
 type JsonRpcRequest = {
   jsonrpc: "2.0";
@@ -22,7 +22,11 @@ export type McpServer = {
   readonly handleRequest: (req: JsonRpcRequest) => Promise<JsonRpcResponse>;
 };
 
-export const createMcpServer = (tools: Tool[], ctx: AtlasMcpContext): McpServer => {
+export const createMcpServer = (
+  tools: Tool[],
+  ctx: AtlasMcpContext,
+  { framing = "content-length" }: { readonly framing?: "content-length" | "newline" } = {},
+): McpServer => {
   let running = true;
   let input: ReadableStreamDefaultReader<Uint8Array> | undefined;
 
@@ -115,7 +119,12 @@ export const createMcpServer = (tools: Tool[], ctx: AtlasMcpContext): McpServer 
     start: async () => {
       const reader = Bun.stdin.stream().getReader();
       input = reader;
-      const frames = createFramer();
+      const frames = framing === "newline" ? createLineFramer() : createFramer();
+      const send = async (message: JsonRpcResponse) => {
+        const body = JSON.stringify(message);
+        const frame = framing === "newline" ? `${body}\n` : `Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`;
+        await Bun.write(Bun.stdout, frame);
+      };
       try {
         while (running) {
           const { done, value } = await reader.read();
@@ -125,18 +134,16 @@ export const createMcpServer = (tools: Tool[], ctx: AtlasMcpContext): McpServer 
             try {
               req = JSON.parse(body) as JsonRpcRequest;
             } catch {
-              const response = JSON.stringify({
+              await send({
                 jsonrpc: "2.0",
                 id: null,
                 error: { code: -32700, message: "Parse error" },
               });
-              await Bun.write(Bun.stdout, `Content-Length: ${Buffer.byteLength(response)}\r\n\r\n${response}`);
               continue;
             }
             const res = await handleRequest(req);
             if (!req || req.id !== undefined || res.error?.code === -32600) {
-              const response = JSON.stringify(res);
-              await Bun.write(Bun.stdout, `Content-Length: ${Buffer.byteLength(response)}\r\n\r\n${response}`);
+              await send(res);
             }
             if (!running) break;
           }

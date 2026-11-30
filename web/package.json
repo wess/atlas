@@ -33,7 +33,8 @@
   ],
   "workspaces": [
     "packages/*",
-    "example"
+    "example",
+    "kitchensink"
   ],
   "files": [
     "packages",
@@ -43,6 +44,7 @@
     "skills"
   ],
   "exports": {
+    "./acp": "./packages/acp/index.ts",
     "./admin": "./packages/admin/index.ts",
     "./ai": "./packages/ai/index.ts",
     "./auth": "./packages/auth/index.ts",

@@ -17,8 +17,13 @@ const devCommand = command("dev", {
 
 const mcpCommand = command("mcp", {
   description: "Start MCP server for AI/LLM debugging",
-  run: async () => {
+  flags: { stdio: { type: "boolean", description: "Use standard newline-delimited MCP" } },
+  run: async ({ flags }) => {
     const entry = Bun.resolveSync("@wess/atlas/mcp/entry", process.cwd());
+    if (flags.stdio) {
+      await import(entry);
+      return;
+    }
     const proc = Bun.spawn(["bun", "run", entry], {
       stdin: "inherit",
       stdout: "inherit",

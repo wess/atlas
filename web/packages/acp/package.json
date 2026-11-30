@@ -1,0 +1,16 @@
+{
+  "name": "@atlas/acp",
+  "version": "0.0.1",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./index.ts"
+    }
+  },
+  "dependencies": {
+    "@atlas/ai": "workspace:*"
+  },
+  "peerDependencies": {
+    "typescript": ">=7.0.2"
+  }
+}

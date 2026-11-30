@@ -393,7 +393,7 @@ CLI surface:
   atlas check                         reject local Atlas paths and legacy aliases
   atlas dev                             foreman → Procfile
   atlas migrate up|down|status|new <name>   DATABASE_URL, --dir (default ./migrations)
-  atlas mcp                             start MCP server
+  atlas mcp [--stdio]                   start MCP server (newline framing with --stdio)
   atlas docs [<pkg>|<doc>|<root>]      print canonical documentation to stdout
   atlas skills [<name>]                list or print agent skills
   atlas skills install [names] [-d dir]  copy skills into a project (default .claude/skills)
@@ -438,7 +438,8 @@ Server: {base}/api/* {base}/session (POST sign in, GET state, DELETE sign out) {
 createContext(opts?) → AtlasMcpContext      opts: { db?, cache?, routes?, config?, storage?, migrationsDir?, logBuffer?, allowWrites? }
   db.query is read-only and WRITES: tools (migrate.up/down, cache.set/del/flush) are hidden unless allowWrites (atlas mcp: ATLAS_MCP_ALLOW_WRITES=1)
 collectTools(ctx) → Tool[]                  tools auto-register from what's in ctx
-createMcpServer(tools, ctx) → McpServer
+createMcpServer(tools, ctx, { framing? }) → McpServer
+  framing: "content-length" by default; "newline" for standard MCP stdio
 defineTool({ name, description, inputSchema, handler, annotations? }) → Tool
 McpServer: .start() .stop()
 
@@ -469,7 +470,18 @@ index(rag, id, text, metadata?) → Promise  rag: { ai, store, topK? }
 query(rag, question) → { answer, sources }
 runAgent({ ai, system?, tools, maxIterations?, approve? }, prompt) → { response, messages, iterations }
   approve(call) → boolean|Promise<boolean>; false refuses the call. Throwing handlers and bad args become "Error: …" tool results
+runAgentTurn(agent, prompt, { history?, signal?, onEvent? }) → { response, messages, iterations, stopReason }
+  onEvent streams text and tool progress; pass messages as the next turn's history
 withAi(provider) → PipeFn                  adds ai to conn.assigns
+```
+
+## @wess/atlas/acp
+
+```
+serveAcp({ agentInfo, createAgent, allowMcpServer?, onError? }, transport?) → Promise<void>
+  createAgent({ cwd }) → AgentOptions; scoped to one ACP session
+  allowMcpServer(server, cwd) → boolean; allow editor-supplied stdio subprocesses
+  transport defaults to stdin and stdout; sessions stream updates and accept cancellation
 ```
 
 ## Dependency baseline

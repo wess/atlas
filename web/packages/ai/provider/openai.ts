@@ -103,6 +103,7 @@ export const createOpenAi = (config: OpenAiConfig): AiProvider => {
       method: "POST",
       headers,
       body: JSON.stringify(body),
+      signal: opts.signal,
     });
 
     if (!res.ok) {
@@ -139,6 +140,7 @@ export const createOpenAi = (config: OpenAiConfig): AiProvider => {
       method: "POST",
       headers,
       body: JSON.stringify(body),
+      signal: opts.signal,
     });
 
     if (!res.ok) {
@@ -149,6 +151,7 @@ export const createOpenAi = (config: OpenAiConfig): AiProvider => {
     }
 
     const toolCallAccumulator: Map<number, { id: string; name: string; args: string }> = new Map();
+    let stopReason: StreamChunk["stopReason"];
 
     for await (const data of parseSSE(res)) {
       const parsed = JSON.parse(data);
@@ -171,7 +174,10 @@ export const createOpenAi = (config: OpenAiConfig): AiProvider => {
         }
       }
 
-      if (parsed.choices?.[0]?.finish_reason === "tool_calls") {
+      const finish = parsed.choices?.[0]?.finish_reason;
+      if (finish === "length") stopReason = "max_tokens";
+      if (finish === "content_filter") stopReason = "refusal";
+      if (finish === "tool_calls") {
         for (const [, acc] of toolCallAccumulator) {
           yield {
             type: "tool_call",
@@ -181,7 +187,7 @@ export const createOpenAi = (config: OpenAiConfig): AiProvider => {
       }
     }
 
-    yield { type: "done" };
+    yield stopReason ? { type: "done", stopReason } : { type: "done" };
   };
 
   const embed = async (opts: EmbedOptions): Promise<EmbedResponse> => {

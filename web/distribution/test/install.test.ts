@@ -66,6 +66,16 @@ test("packed selective install serves HTTP without fetching optional peers", asy
     `,
     );
     expect(await run(consumer, ["run", "check.ts"])).toContain("packed HTTP ok");
+    const acpConsumer = join(root, "acpconsumer");
+    const acp = result.mapping["./acp"]!;
+    expect(acp.externals).toEqual({});
+    await install(result, acpConsumer, ["@wess/atlas", ...acp.packages]);
+    expect(
+      await run(acpConsumer, [
+        "-e",
+        'import { serveAcp } from "@wess/atlas/acp"; if (typeof serveAcp === "function") console.log("packed ACP ok");',
+      ]),
+    ).toContain("packed ACP ok");
     for (const [name, pkg] of Object.entries(result.catalog.packages)) {
       const manifest = await Bun.file(join(result.outdir, pkg.directory, "package.json")).json();
       expect(manifest.version).toBe(result.catalog.version);

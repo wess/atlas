@@ -39,6 +39,7 @@
     "web/skills"
   ],
   "exports": {
+    "./acp": "./web/packages/acp/index.ts",
     "./admin": "./web/packages/admin/index.ts",
     "./ai": "./web/packages/ai/index.ts",
     "./auth": "./web/packages/auth/index.ts",

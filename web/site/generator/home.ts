@@ -16,6 +16,7 @@ const links: readonly (readonly [string, string])[] = [
   ["ui", "admin"],
   ["server", "mcp"],
   ["request", "ai"],
+  ["ai", "acp"],
   ["email", "share"],
   ["cli", "ui"],
   ["storage", "cli"],

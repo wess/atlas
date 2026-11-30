@@ -4,11 +4,11 @@ MCP (Model Context Protocol) server exposing Atlas app internals as tools for AI
 
 ## Architecture
 
-JSON-RPC over stdio with Content-Length framing (like LSP). No external dependencies.
+JSON-RPC over stdio. Existing clients use Content-Length framing. Pass `framing: "newline"` or launch `atlas mcp --stdio` for standard MCP stdio. No external dependencies.
 
 ## Key Exports
 
-- `createMcpServer(tools, ctx)` — creates an MCP server with stdin/stdout transport
+- `createMcpServer(tools, ctx, { framing? })` — creates an MCP server with stdin/stdout transport
 - `createContext(opts?)` — builds an `AtlasMcpContext` from optional service references; `allowWrites` (default false) lets `db.query` write
 - `collectTools(ctx)` — returns tools based on what services are available in context
 - `defineTool(tool)` — identity helper for defining a tool with type safety
@@ -93,7 +93,7 @@ Sibling packages are *optional* — pass only the services you want exposed:
 - `@wess/atlas/storage` — enables `storage.*` tools
 - `@wess/atlas/migrate` — enables `migrate.up` / `migrate.down`
 
-External: none. Pure JSON-RPC over stdio with Content-Length framing.
+External: none.
 
 ## Testing
 

@@ -104,6 +104,9 @@
       "@atlas/migrate": [
         "./packages/migrate/index.ts"
       ],
+      "@atlas/acp": [
+        "./packages/acp/index.ts"
+      ],
       "@atlas/ai": [
         "./packages/ai/index.ts"
       ],
@@ -187,6 +190,9 @@
       ],
       "@wess/atlas/migrate": [
         "./packages/migrate/index.ts"
+      ],
+      "@wess/atlas/acp": [
+        "./packages/acp/index.ts"
       ],
       "@wess/atlas/ai": [
         "./packages/ai/index.ts"

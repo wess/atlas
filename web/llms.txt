@@ -46,6 +46,7 @@ When generating Atlas code:
 - [ui](https://wess.io/atlas/docs/ui/index.md): React components, blocks, headless hooks, a component factory, and Nord and Atlas color schemes with light, dark, and system modes.
 - [admin](https://wess.io/atlas/docs/admin/index.md): Schema-driven administration with a prebuilt interface and session sign-in.
 - [mcp](https://wess.io/atlas/docs/mcp/index.md): Documentation access and runtime introspection over MCP.
+- [acp](https://wess.io/atlas/docs/acp/index.md): Local editor sessions for app-defined agents, with streaming, cancellation, and MCP tools.
 - [ai](https://wess.io/atlas/docs/ai/index.md): Chat, embeddings, retrieval, streaming, and tool-use loops.
 
 ## Desktop

@@ -51,6 +51,7 @@ The source catalog and template dependencies must match the current package vers
 | `@wess/atlas/ui/*` | React + Sass components: blocks (provider/forms/table/auth/storage/nav/cache/ai), primitives (`components`), behavior (`headless`), builder (`factory`), compiled sheet (`styles.css`) |
 | `@wess/atlas/admin` | Auto-generated CRUD admin from schemas |
 | `@wess/atlas/mcp` | MCP server for AI debugging |
+| `@wess/atlas/acp` | Editor sessions for app-defined agents over ACP |
 | `@wess/atlas/ai` | AI providers, chat, embeddings, RAG, agents, streaming |
 
 Path aliases in `tsconfig.json` resolve `@wess/atlas/*` to source during local dev. Subpath exports: `@wess/atlas/server/ws`, `@wess/atlas/server/sse`, `@wess/atlas/auth/social`, `@wess/atlas/ui/*`.
