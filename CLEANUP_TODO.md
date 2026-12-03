@@ -18,6 +18,8 @@ original dependency declarations; it is not a claim about deployed versions.
 
 ## Current validation and release status
 
+**Atlas 0.5.2 (2026-12-03)** adds `@wess/atlas/acp` for editor sessions with app-defined agents, a stateless Streamable HTTP transport for `@wess/atlas/mcp` behind OAuth bearer auth with RFC 9728 protected-resource metadata, and opt-in RFC 7591 dynamic client registration, RFC 8707 resource indicators, and `verifyAccessToken` in `@wess/atlas/oauth`, so an Atlas app can serve a remote MCP server to Claude connectors and Claude Code.
+
 **Atlas 0.5.1 (2026-11-09)** follows 0.5.0, which replaced Mantine in `@wess/atlas/ui` with Atlas UI, made the admin work in a browser with session sign-in, and added agent skills. 0.5.1 adds `atlas migrate`, revocable admin sessions, a fix for SQLite migrations that skipped every statement after the first, and the fixes from a full security audit. Consumers below are still on 0.4.x and move to 0.5.1 on branches; the status that follows predates that.
 
 The modular **[0.4.9 release](https://github.com/wess/atlas/releases/tag/v0.4.9) is

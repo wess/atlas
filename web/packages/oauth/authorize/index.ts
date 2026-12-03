@@ -10,6 +10,7 @@ import {
   parseScope,
   randomId,
 } from "../helpers";
+import { matchResource } from "../resource";
 import { authIdOf, type ClientRow, ctxOf, logAudit, type OAuthConfig, resolveTables } from "../types.ts";
 
 type AuthorizeParams = {
@@ -22,6 +23,8 @@ type AuthorizeParams = {
   code_challenge_method?: string;
   /** OIDC: opaque value the RP wants echoed back inside id_token. */
   nonce?: string;
+  /** RFC 8707 target the token is meant for; checked against `cfg.resources`. */
+  resource?: string;
 };
 
 type ValidationResult =
@@ -33,6 +36,7 @@ type ValidationResult =
       state?: string;
       code_challenge: string;
       nonce?: string;
+      resource?: string;
     }
   | { ok: false; status: number; error: string; description?: string };
 
@@ -84,6 +88,8 @@ const validateAuthorize = async (
       description: "code_challenge is required (PKCE is mandatory)",
     };
   }
+  const target = matchResource(cfg, params.resource);
+  if (!target.ok) return { ok: false, status: 400, error: "invalid_target", description: target.description };
   const allowedScopes = JSON.parse(client.allowed_scopes) as string[];
   const requestedScopes = parseScope(params.scope); // empty list = grant all allowed
   const finalScopes = requestedScopes.length === 0 ? allowedScopes : [...requestedScopes];
@@ -103,6 +109,7 @@ const validateAuthorize = async (
     state: params.state,
     code_challenge: params.code_challenge,
     nonce: params.nonce,
+    resource: target.resource,
   };
 };
 
@@ -147,6 +154,7 @@ export const oauthAuthorizeRoutes = (cfg: OAuthConfig, basePath = "/oauth"): rea
           code_challenge: url.searchParams.get("code_challenge") ?? undefined,
           code_challenge_method: url.searchParams.get("code_challenge_method") ?? "S256",
           nonce: url.searchParams.get("nonce") ?? undefined,
+          resource: url.searchParams.get("resource") ?? undefined,
         };
         const v = await validateAuthorize(cfg, tables.clients, params);
         if (!v.ok) return json(c, v.status, { error: v.error, error_description: v.description });
@@ -161,6 +169,7 @@ export const oauthAuthorizeRoutes = (cfg: OAuthConfig, basePath = "/oauth"): rea
           scopes: v.scopes,
           redirect_uri: v.redirect_uri,
           state: v.state ?? null,
+          resource: v.resource ?? null,
         });
       }),
     ),

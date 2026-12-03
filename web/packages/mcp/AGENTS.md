@@ -6,12 +6,19 @@ MCP (Model Context Protocol) server exposing Atlas app internals as tools for AI
 
 JSON-RPC over stdio. Existing clients use Content-Length framing. Pass `framing: "newline"` or launch `atlas mcp --stdio` for standard MCP stdio. No external dependencies.
 
+`createMcpHttpHandler` serves the same tools over MCP Streamable HTTP for remote clients (the Claude app's custom connectors, Claude Code `--transport http`), behind OAuth bearer auth.
+
 ## Key Exports
 
 - `createMcpServer(tools, ctx, { framing? })` — creates an MCP server with stdin/stdout transport
 - `createContext(opts?)` — builds an `AtlasMcpContext` from optional service references; `allowWrites` (default false) lets `db.query` write
 - `collectTools(ctx)` — returns tools based on what services are available in context
-- `defineTool(tool)` — identity helper for defining a tool with type safety
+- `defineTool<C>(tool)` — identity helper for defining a tool with type safety; `C` is the handler's ctx type (default `AtlasMcpContext`)
+- `describeTool(tool)` — the `tools/list` entry for a tool (name, title, description, inputSchema, annotations)
+- `createMcpHttpHandler<P, C>(opts)` — Streamable HTTP fetch handler (below)
+- `protectedResourceMetadata(opts)` / `protectedResourceResponse(opts)` — RFC 9728 metadata body / `Response`
+- `resourceMetadataUrl(resource)` / `resourceMetadataPaths(resource)` — where that metadata lives
+- `PROTOCOL_VERSIONS`, `LATEST_PROTOCOL_VERSION`, `negotiateVersion(requested)` — HTTP protocol revisions
 
 ## AtlasMcpContext
 
@@ -61,6 +68,46 @@ const server = createMcpServer(tools, ctx)
 await server.start()
 ```
 
+### Remote over HTTP
+
+```ts
+import { createMcpHttpHandler, defineTool, type McpHttpContext, protectedResourceResponse, resourceMetadataPaths, resourceMetadataUrl } from "@wess/atlas/mcp"
+import { verifyAccessToken } from "@wess/atlas/oauth"
+
+const resource = "https://billing.example.com/mcp"
+type Ctx = McpHttpContext<{ userId: string; scope: string }>
+
+const invoices = defineTool<Ctx>({
+  name: "invoices.list",
+  description: "List the caller's invoices",
+  annotations: { readOnlyHint: true },
+  inputSchema: { type: "object", properties: {} },
+  handler: async (_args, ctx) => listInvoices(ctx.principal.userId),
+})
+
+const mcp = createMcpHttpHandler({
+  authorize: async (req) => {
+    const claims = await verifyAccessToken(req, { secret: process.env.OAUTH_SECRET!, audience: resource })
+    return claims ? { userId: String(claims.id), scope: claims.scope } : null
+  },
+  tools: (who) => (who.scope.includes("write") ? [invoices, refund] : [invoices]),
+  resourceMetadataUrl: resourceMetadataUrl(resource),
+  serverInfo: { name: "billing", version: "1.0.0" },
+})
+const metadata = protectedResourceResponse({ resource, authorizationServers: ["https://billing.example.com"] })
+// serve `mcp` at POST/GET /mcp and `metadata.clone()` at each of resourceMetadataPaths(resource)
+```
+
+Behavior:
+
+- Stateless: no `Mcp-Session-Id`; every POST is authorized on its own. One JSON-RPC message per POST (batches → 400). Requests answer `application/json`; notifications and client responses answer 202 with no body; GET (and any other method) answers 405 with `Allow: POST`.
+- `initialize` echoes the client's `protocolVersion` when it is one of `2025-11-25`, `2025-06-18`, `2025-03-26`, else offers `2025-11-25`. An unsupported `MCP-Protocol-Version` header is a 400.
+- Methods: `initialize`, `ping`, `tools/list`, `tools/call`; notifications are accepted; anything else is -32601. An unknown or unlisted tool is -32602.
+- Order of checks: Origin (403 unless absent or in `allowedOrigins`; default allows none, since remote clients send none), method, `authorize` (null → 401, throw → 500), protocol header, `Content-Type: application/json` (415), body cap (413, default 1 MiB, enforced on the stream too). Tools are not listed or run before `authorize` returns a principal.
+- 401 carries `WWW-Authenticate: Bearer resource_metadata="<url>"`, plus `error="invalid_token"` when a bearer was sent. `resourceMetadataUrl` defaults to one derived from the request URL, which trusts the Host header; set it in production.
+- Handlers get `{ ...ctx, principal, request }`. A string result is sent as text; anything else as pretty JSON. A throw becomes `{ isError: true, content: [{ type: "text", text: error.message }] }` with no stack.
+- A plain `Tool` (stdio-style, `ctx: AtlasMcpContext`) is accepted as is.
+
 ### CLI
 
 ```sh
@@ -79,8 +126,12 @@ Environment variables: `DATABASE_URL`, `DATABASE_PATH`, `REDIS_URL`, `S3_ENDPOIN
 
 - `McpServer = { start(): Promise<void>; stop(): void }`
 - `AtlasMcpContext = { db?, cache?, routes?, config?, storage?, migrationsDir?, logBuffer? }`
-- `Tool = { name; description; inputSchema; handler(input, ctx) → Promise<unknown> }`
-- `ToolInput` — JSON-schema-shaped input descriptor
+- `Tool<C = AtlasMcpContext> = { name; title?; description; inputSchema; annotations?; handler(input, ctx: C) → Promise<unknown> }`
+- `ToolInput` — JSON-schema-shaped input descriptor; property entries pass extra keywords (`items`, `format`, ...) through
+- `ToolAnnotations = { title?, readOnlyHint?, destructiveHint?, idempotentHint?, openWorldHint? }`
+- `McpHttpContext<P, C = AtlasMcpContext> = C & { principal: P; request: Request }`
+- `McpHttpOptions<P, C>` — options for `createMcpHttpHandler`
+- `ProtectedResourceOptions = { resource; authorizationServers; scopesSupported?; resourceName? }`
 
 ## Dependencies
 

@@ -17,6 +17,7 @@ const metadata = (cfg: OAuthConfig, basePath: string, issuer: string) => {
     token_endpoint_auth_methods_supported: ["none", "client_secret_post"],
     revocation_endpoint_auth_methods_supported: ["none", "client_secret_post"],
   };
+  if (cfg.registration?.enabled) base.registration_endpoint = `${issuer}${basePath}/register`;
   if (cfg.openid) {
     // OIDC discovery additions. RPs read this to wire themselves up.
     base.userinfo_endpoint = `${issuer}${basePath}/userinfo`;

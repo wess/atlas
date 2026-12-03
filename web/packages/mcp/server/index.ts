@@ -1,5 +1,5 @@
 import type { AtlasMcpContext } from "../context/index.ts";
-import type { Tool } from "../tools/index.ts";
+import { describeTool, type Tool } from "../tools/index.ts";
 import { createFramer, createLineFramer } from "./framing.ts";
 
 type JsonRpcRequest = {
@@ -63,12 +63,7 @@ export const createMcpServer = (
         jsonrpc: "2.0",
         id,
         result: {
-          tools: tools.map((t) => ({
-            name: t.name,
-            description: t.description,
-            inputSchema: t.inputSchema,
-            ...(t.annotations ? { annotations: t.annotations } : {}),
-          })),
+          tools: tools.map(describeTool),
         },
       };
     }

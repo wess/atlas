@@ -10,8 +10,8 @@ import { routeTools } from "./routes.ts";
 import { storageTools } from "./storage.ts";
 import type { Tool } from "./types.ts";
 
-export type { Tool, ToolInput } from "./types.ts";
-export { defineTool } from "./types.ts";
+export type { Tool, ToolAnnotations, ToolInput, ToolProperty } from "./types.ts";
+export { defineTool, describeTool } from "./types.ts";
 
 export const collectTools = (ctx: AtlasMcpContext): Tool[] => {
   const tools: Tool[] = [];

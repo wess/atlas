@@ -17,6 +17,7 @@ import {
   verifyPkceS256,
 } from "../helpers";
 import { signIdToken } from "../oidc";
+import { matchResource } from "../resource";
 import {
   type AuthCodeRow,
   type ClientRow,
@@ -51,7 +52,7 @@ const issueTokens = async (
   user: OAuthUser,
   clientId: string,
   scope: string,
-  ctx: { readonly request: Request; readonly nonce?: string; readonly authTime?: number },
+  ctx: { readonly request: Request; readonly nonce?: string; readonly authTime?: number; readonly resource?: string },
   parentTokenHash?: string,
 ): Promise<TokenResponse> => {
   const accessToken = await jwt.sign(
@@ -60,6 +61,8 @@ const issueTokens = async (
       client_id: clientId,
       scope,
       jti: randomId(16),
+      // rfc 8707: bind the token to the one api it was asked for, so another api on this issuer refuses it
+      ...(ctx.resource ? { aud: ctx.resource } : {}),
     },
     cfg.secret,
     { expiresIn: ACCESS_TOKEN_TTL_SECONDS, typ: jwt.ACCESS_TOKEN_TYP },
@@ -118,6 +121,8 @@ export const oauthTokenRoutes = (cfg: OAuthConfig, basePath = "/oauth"): readonl
     if (!clientId || !code || !codeVerifier || !redirectUri) {
       return oauthError(c, 400, "invalid_request", "client_id, code, code_verifier and redirect_uri are required");
     }
+    const target = matchResource(cfg, body.resource);
+    if (!target.ok) return oauthError(c, 400, "invalid_target", target.description);
     const client = await findClient(cfg.db, tables.clients, clientId);
     if (!client || client.revoked_at) return oauthError(c, 400, "invalid_client", "Unknown or revoked client");
     if (!verifyClientCredentials(client, clientSecret)) {
@@ -199,6 +204,7 @@ export const oauthTokenRoutes = (cfg: OAuthConfig, basePath = "/oauth"): readonl
       request: c.request,
       nonce: claimedCode.nonce ?? undefined,
       authTime: claimedCode.auth_time ?? undefined,
+      resource: target.resource,
     });
     logAudit(cfg, {
       userId: user.id,
@@ -220,6 +226,8 @@ export const oauthTokenRoutes = (cfg: OAuthConfig, basePath = "/oauth"): readonl
     if (!clientId || !refreshToken) {
       return oauthError(c, 400, "invalid_request", "client_id and refresh_token are required");
     }
+    const target = matchResource(cfg, body.resource);
+    if (!target.ok) return oauthError(c, 400, "invalid_target", target.description);
     const client = await findClient(cfg.db, tables.clients, clientId);
     if (!client || client.revoked_at) return oauthError(c, 400, "invalid_client", "Unknown or revoked client");
     if (!verifyClientCredentials(client, clientSecret)) {
@@ -282,7 +290,16 @@ export const oauthTokenRoutes = (cfg: OAuthConfig, basePath = "/oauth"): readonl
         .returning("token_hash"),
     );
     if (claimed.length === 0) return oauthError(c, 400, "invalid_grant", "Refresh token already used");
-    const tokens = await issueTokens(cfg.db, tables, cfg, user, clientId, scope, { request: c.request }, tokenHash);
+    const tokens = await issueTokens(
+      cfg.db,
+      tables,
+      cfg,
+      user,
+      clientId,
+      scope,
+      { request: c.request, resource: target.resource },
+      tokenHash,
+    );
     logAudit(cfg, {
       userId: user.id,
       event: "oauth.token_refreshed",

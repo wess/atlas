@@ -5,6 +5,7 @@ import { oauthDeviceRoutes } from "./device";
 import { oauthDiscoveryRoutes } from "./discovery";
 import { oauthEndSessionRoutes } from "./endsession";
 import { oauthJwksRoutes } from "./jwks";
+import { oauthRegistrationRoutes } from "./register";
 import { oauthRevokeRoutes } from "./revoke";
 import { oauthTokenRoutes } from "./token";
 import type { OAuthConfig } from "./types";
@@ -38,6 +39,8 @@ export {
 } from "./helpers";
 export { oauthJwksRoutes } from "./jwks";
 export { signIdToken, signLogoutToken } from "./oidc";
+export { isRegistrableRedirect, oauthRegistrationRoutes } from "./register";
+export { matchResource, type ResourceMatch } from "./resource";
 export { oauthRevokeRoutes } from "./revoke";
 export {
   sweepExpired,
@@ -55,15 +58,17 @@ export type {
   OAuthUser,
   OidcConfig,
   RefreshTokenRow,
+  RegistrationConfig,
   RequestContext,
 } from "./types";
 export { oauthUserinfoRoutes } from "./userinfo";
+export { type AccessTokenClaims, type VerifyAccessTokenOptions, verifyAccessToken } from "./verify";
 
 /**
  * Convenience: returns every route the OAuth server publishes — authorize +
- * token + revoke + device + discovery + admin clients — as a single flat list
- * ready for `serve` / `compose`. Call it once and spread the result into your
- * route table.
+ * token + revoke + device + discovery + registration (when enabled) + admin
+ * clients — as a single flat list ready for `serve` / `compose`. Call it once
+ * and spread the result into your route table.
  *
  * If you want to mount a subset (e.g. skip device flow), call the individual
  * `oauthXxxRoutes(cfg)` factories directly instead.
@@ -85,6 +90,8 @@ export const oauthRoutes = (
     ...oauthRevokeRoutes(cfg, basePath),
     ...oauthDeviceRoutes(cfg, basePath),
     ...oauthDiscoveryRoutes(cfg, basePath),
+    // rfc 7591 — empty unless cfg.registration.enabled
+    ...oauthRegistrationRoutes(cfg, basePath),
     ...oauthClientRoutes(cfg, adminBasePath),
     // OIDC additions — each factory is a no-op when cfg.openid is unset.
     ...oauthUserinfoRoutes(cfg, basePath),

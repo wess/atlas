@@ -72,6 +72,25 @@ export type OidcConfig = {
   }) => Promise<void> | void;
 };
 
+/**
+ * RFC 7591 dynamic client registration. Off unless `enabled`; once on, anyone
+ * who can reach `/register` can create a public client, so the consent screen
+ * is the real gate.
+ */
+export type RegistrationConfig = {
+  readonly enabled: boolean;
+  /**
+   * Extra redirect check after the built-in one (https, or http on a loopback
+   * host; no fragments). Return false to refuse, e.g. to allow only known
+   * callback hosts.
+   */
+  readonly allowRedirect?: (uri: string) => boolean;
+  /** Called first on every registration; resolve false to answer 429. */
+  readonly rateLimit?: (request: Request) => boolean | Promise<boolean>;
+  /** Scopes a registered client may request. Default: every scope in `cfg.scopes`. */
+  readonly scopes?: readonly string[];
+};
+
 /** Top-level config every route factory consumes. */
 export type OAuthConfig = {
   readonly db: Connection;
@@ -119,6 +138,15 @@ export type OAuthConfig = {
    * with whatever owner / permissions check your app uses.
    */
   readonly requireAdmin: PipeFn;
+  /** RFC 7591 dynamic client registration at `POST {basePath}/register`. Off by default. */
+  readonly registration?: RegistrationConfig;
+  /**
+   * RFC 8707 resource indicators this server issues tokens for, e.g.
+   * `["https://app.example.com/mcp"]`. When set, a `resource` sent to
+   * authorize or token must be one of them (else `invalid_target`) and the
+   * access token's `aud` is set to it. Unset, `resource` is ignored.
+   */
+  readonly resources?: readonly string[];
   /** Where to read the authenticated user's ID off `conn.assigns`. Default: `auth.id`. */
   readonly userIdFromConn?: (conn: { readonly assigns: Record<string, unknown> }) => number | string;
   /** Optional audit hook — every issuance / revocation routes through it. */

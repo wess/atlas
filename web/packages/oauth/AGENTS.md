@@ -1,8 +1,9 @@
 # @wess/atlas/oauth
 
 Pluggable OAuth 2.1 authorization server. PKCE-required, refresh-token
-rotation with reuse detection, RFC 8628 device-code flow, dynamic client
-management, and RFC 8414 discovery — all as `Route[]` you mount on
+rotation with reuse detection, RFC 8628 device-code flow, admin client
+management, opt-in RFC 7591 dynamic registration, RFC 8707 resource
+indicators, and RFC 8414 discovery — all as `Route[]` you mount on
 `@wess/atlas/server`.
 
 The package is route-only. Your app owns the user table, the consent UI, and
@@ -54,6 +55,7 @@ Bun.serve({
 | GET    | `/device/info`              | requireUser  | Consent metadata for `/pair` SPA |
 | POST   | `/device/approve`           | requireUser  | Record approval against a user_code |
 | POST   | `/device/deny`              | requireUser  | Record denial |
+| POST   | `/register`                 | open (opt-in) | RFC 7591 dynamic client registration; mounted only when `registration.enabled` |
 | GET    | `/.well-known/oauth-authorization-server` | open | RFC 8414 discovery |
 
 Plus admin (under `adminBasePath`, default `/admin/oauth`):
@@ -86,6 +88,14 @@ type OAuthConfig = {
   requestContext?: (req) => { ip?, userAgent? }
   buildVerificationUri?: (req) => string      // default: ${origin}/pair
 
+  registration?: {                    // RFC 7591; off unless enabled
+    enabled: boolean
+    allowRedirect?: (uri) => boolean  // extra check after the built-in one
+    rateLimit?: (req) => boolean | Promise<boolean>  // false → 429
+    scopes?: readonly string[]        // what registered clients may ask for; default cfg.scopes
+  }
+  resources?: readonly string[]       // RFC 8707 resource indicators this AS issues tokens for
+
   tables?: {
     clients?: string                  // default oauth_clients
     authorizationCodes?: string       // default oauth_authorization_codes
@@ -114,6 +124,69 @@ with the OAuth secret and opt in:
 const forClients = requireAuth({ secret: process.env.OAUTH_SECRET!, acceptAccessTokens: true })
 // then check conn.assigns.auth.scope
 ```
+
+### Verifying access tokens in the same process
+
+```ts
+import { verifyAccessToken } from "@wess/atlas/oauth"
+
+const claims = await verifyAccessToken(request, { secret: process.env.OAUTH_SECRET!, audience: "https://app.example.com/mcp", scopes: ["read"] })
+// claims: { ...buildAccessTokenClaims(user), client_id, scope, jti, aud?, iat, exp } | null
+```
+
+Takes the raw token or a `Request` with a bearer. Accepts only access tokens
+(`typ: at+jwt`, or the legacy `client_id` + `scope` pair), so a session token
+signed with the same secret is refused. With `audience`, a token without a
+matching `aud` is refused. Resolves null for every failure and never throws.
+`requireAuth({ secret, acceptAccessTokens: true })` is the pipe form, but it
+checks neither audience nor scope.
+
+### Resource indicators (RFC 8707)
+
+Set `resources` to the APIs this server issues tokens for, e.g.
+`["https://app.example.com/mcp"]`. A `resource` sent to `/authorize/*` or
+`/token` must then match one of them (a trailing slash is ignored) or the
+request fails with `invalid_target`, and the access token gets `aud` set to
+the configured value. `/authorize/info` echoes it as `resource` so the consent
+screen can pass it to approve. Without `resources` the parameter is ignored and
+tokens have no `aud`, as before.
+
+The resource is not stored on the authorization code (that would need a schema
+change), so the audience comes from the `resource` sent to `/token`. MCP
+clients send it on both the code exchange and every refresh; a refresh without
+it yields a token with no `aud`, which an audience-checking resource server
+rejects.
+
+### Dynamic client registration (RFC 7591)
+
+`registration: { enabled: true }` mounts `POST {basePath}/register` and adds
+`registration_endpoint` to discovery. Registered clients are always public:
+no secret, `token_endpoint_auth_method: "none"`, PKCE required, grants
+`authorization_code` (+ `refresh_token`), `response_types: ["code"]`. They are
+stored in the same `oauth_clients` table as admin-created clients
+(`is_official = false`, `created_by = NULL`), so admin list/revoke work on
+them.
+
+Redirect URIs must be `https:`, or `http:` on `localhost` / `127.0.0.1` /
+`[::1]`; fragments, userinfo and custom schemes are refused with
+`invalid_redirect_uri`. `allowRedirect` narrows further. `client_name` is
+stripped of control characters and capped at 100 characters; `logo_uri` is not
+stored. Anyone can register, and a client can call itself anything, so the
+consent screen should show the redirect host, not only the name. Registration
+answers 429 when `rateLimit` resolves false; back it with
+`createMemoryRateLimit` or `createDbRateLimit` from `@wess/atlas/security`.
+
+Redirect matching at authorize is still exact, including the loopback port.
+
+### Remote MCP servers
+
+An app that is both the AS and an MCP resource server (see
+`@wess/atlas/mcp`'s `createMcpHttpHandler`) needs: `issuer` set,
+`registration.enabled`, `resources: [mcpUrl]`, a consent page at
+`{basePath}/authorize` that calls `/authorize/info` and `/authorize/approve`
+with every query parameter it received (including `resource`), and
+`verifyAccessToken(req, { secret, audience: mcpUrl })` in the MCP handler's
+`authorize`.
 
 ### Issuer
 
@@ -206,6 +279,9 @@ individually if you want to schedule them differently.
 
 ```ts
 import {
+  verifyAccessToken,           // resource-server check for tokens this AS issued
+  isRegistrableRedirect,       // the DCR redirect rule
+  matchResource,               // the RFC 8707 rule
   randomId, shortId,           // ID minting
   verifyPkceS256, sha256,      // crypto
   parseScope, formatScope, includesScopes, isAllowedRedirect,

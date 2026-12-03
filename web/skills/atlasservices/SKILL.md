@@ -87,4 +87,4 @@ Read the reference first with `atlas docs <module>`, because these need app-owne
 - **`billing`:** Stripe checkout, portal, webhooks (`createBilling`), and Connect marketplace payments (`createConnect`).
 - **`notify`:** APNs and FCM push (`createConfiguredNotifier`).
 - **`edge`:** TLS reverse proxy with Let's Encrypt (`defineEdge`); don't bring Caddy or nginx. It overwrites `X-Forwarded-For` with the peer address; pass `proxy(url, { trustForwarded: true })` only when the edge itself sits behind a proxy you control.
-- **`mcp`:** expose docs and runtime inspection to agents (`createMcpServer`).
+- **`mcp`:** expose docs and runtime inspection to agents over stdio (`createMcpServer`), or app tools to remote clients over authorized Streamable HTTP (`createMcpHttpHandler` with `protectedResourceResponse`).

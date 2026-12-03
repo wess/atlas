@@ -294,8 +294,16 @@ oauthRoutes(cfg, { basePath?, adminBasePath? }) → Route[]   all OAuth endpoint
   /revoke authenticates confidential clients; a replayed auth code revokes that client's refresh tokens for the user
   /end_session (GET or POST) ends a session only for a valid id_token_hint for client_id;
     onEndSession({ userId, logoutToken, issuer, clientId, backchannelLogoutUri })
-oauthAuthorizeRoutes(cfg, base) | oauthTokenRoutes | oauthRevokeRoutes
+  cfg.registration?: { enabled, allowRedirect?(uri), rateLimit?(req), scopes? }   RFC 7591 POST {base}/register;
+    public clients only (auth method none, PKCE, authorization_code + refresh_token); redirects https or http loopback,
+    no fragments; registration_endpoint appears in discovery only when enabled
+  cfg.resources?: string[]   RFC 8707: resource on authorize/token must be listed (else invalid_target) and becomes aud;
+    unset → resource ignored
+verifyAccessToken(tokenOrRequest, { secret, audience?, scopes? }) → Promise<AccessTokenClaims | null>
+  only typ at+jwt access tokens from this AS; null on any failure, never throws
+oauthAuthorizeRoutes(cfg, base) | oauthTokenRoutes | oauthRevokeRoutes | oauthRegistrationRoutes
 oauthDeviceRoutes | oauthDiscoveryRoutes | oauthClientRoutes(cfg, adminBase)
+isRegistrableRedirect(uri) | matchResource(cfg, resource)
 findClient(db, id) | verifyClientCredentials(db, id, secret)
 sweepExpired(cfg) | sweepExpiredAuthCodes | sweepExpiredRefreshTokens | sweepExpiredDeviceCodes(cfg)
 helpers: parseScope, formatScope, includesScopes, isAllowedRedirect, issuerFor(cfg, req), issuerFromRequest,
@@ -303,7 +311,8 @@ helpers: parseScope, formatScope, includesScopes, isAllowedRedirect, issuerFor(c
 constants: ACCESS_TOKEN_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS,
            AUTH_CODE_TTL_SECONDS, DEVICE_CODE_TTL_SECONDS, DEVICE_POLL_INTERVAL_SECONDS
 types: OAuthConfig, OAuthUser, ClientRow, AuthCodeRow, RefreshTokenRow,
-       DeviceCodeRow, OAuthAuditEvent, RequestContext
+       DeviceCodeRow, OAuthAuditEvent, RequestContext, RegistrationConfig,
+       AccessTokenClaims, VerifyAccessTokenOptions, ResourceMatch
 ```
 
 ## @wess/atlas/sso
@@ -440,8 +449,23 @@ createContext(opts?) → AtlasMcpContext      opts: { db?, cache?, routes?, conf
 collectTools(ctx) → Tool[]                  tools auto-register from what's in ctx
 createMcpServer(tools, ctx, { framing? }) → McpServer
   framing: "content-length" by default; "newline" for standard MCP stdio
-defineTool({ name, description, inputSchema, handler, annotations? }) → Tool
+defineTool<C = AtlasMcpContext>({ name, title?, description, inputSchema, handler(params, ctx: C), annotations? }) → Tool<C>
 McpServer: .start() .stop()
+
+createMcpHttpHandler<P, C = AtlasMcpContext>({
+  tools: Tool<McpHttpContext<P, C>>[] | (principal, request) → tools | Promise<tools>,
+  authorize: (request) → Promise<P | null>, ctx?, resourceMetadataUrl?, allowedOrigins?,
+  serverInfo?, instructions?, maxBodyBytes? (1 MiB)
+}) → (request: Request) → Promise<Response>
+  Streamable HTTP, stateless; protocol 2025-11-25 | 2025-06-18 | 2025-03-26 negotiated on initialize
+  POST one JSON-RPC message → application/json; notifications/responses → 202; GET → 405
+  null principal → 401 WWW-Authenticate: Bearer resource_metadata="…"[, error="invalid_token"]
+  Origin present and not in allowedOrigins → 403; non-JSON → 415; over cap → 413
+  handler ctx = { ...ctx, principal, request }; a throwing tool → result { isError: true, content: [message] }
+protectedResourceMetadata({ resource, authorizationServers, scopesSupported?, resourceName? }) → RFC 9728 body
+protectedResourceResponse(opts) → Response
+resourceMetadataUrl(resource) → https://host/.well-known/oauth-protected-resource/<path>
+resourceMetadataPaths(resource) → [path-specific, bare] well-known paths to serve
 
 Always-on tools (independent of context):
   docs.list                              list package, guide, and root documentation sources

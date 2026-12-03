@@ -132,7 +132,7 @@ State and PKCE live in a signed `HttpOnly` cookie. Match accounts on the provide
 
 ## OAuth server
 
-Give `oauthRoutes` its own `secret` (`OAUTH_SECRET`), not the app's session secret, and set `issuer` in production. Access tokens are third-party grants: `requireAuth` and the admin panel refuse them by default.
+Give `oauthRoutes` its own `secret` (`OAUTH_SECRET`), not the app's session secret, and set `issuer` in production. Access tokens are third-party grants: `requireAuth` and the admin panel refuse them by default. A resource server in the same process checks them with `verifyAccessToken(request, { secret, audience })`. For remote MCP clients, turn on `registration: { enabled: true }` and list the MCP URL in `resources` so tokens carry it as `aud`.
 
 ## Revocable sessions
 
